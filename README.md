@@ -105,7 +105,7 @@ Needs Python 3.11 or later (developed on 3.14). The default setup needs **no
 cloud account and no API key**.
 
 ```bash
-git clone ADD-REPOSITORY-URL
+git clone https://github.com/rcmohan/ledgerguard-demo.git
 cd ledgerguard-demo
 
 python -m venv .venv
@@ -183,9 +183,6 @@ tool enforces. Values in `.env` override variables already set in your terminal.
 | `data/` | Fictional sample data. One supplier note contains a deliberate prompt injection |
 | `scenarios/`, `tests/` | One script per scenario, and the test suite (`python -m pytest -q`) |
 | `infra/` | Google Cloud deployment scripts |
-
-[CODEMAP.md](CODEMAP.md) maps the article's ideas to the code, and says where the
-two differ.
 
 ## What is real and what is not
 
