@@ -1,0 +1,13 @@
+[
+  {
+    "username": "nightly-review",
+    "user_id": "svc_nightly_review",
+    "kind": "service",
+    "display_name": "Nightly review (AP Operations)",
+    "role": "Scheduled job",
+    "owner": "AP Operations",
+    "can_propose": true,
+    "can_approve": false,
+    "approval_limit": null
+  }
+]

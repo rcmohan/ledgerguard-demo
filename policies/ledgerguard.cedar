@@ -32,7 +32,7 @@ unless { context.user.verified };
 @check("3.2 invoker")
 @reason("The user has no approval authority.")
 forbid (principal, action, resource)
-when { context.user.verified && !context.user.can_approve };
+when { context.user.verified && !context.user.is_service && !context.user.can_approve };
 
 @id("user-over-limit")
 @check("3.2 invoker")
@@ -42,6 +42,12 @@ when {
   context.user.verified && context.user.can_approve &&
   context.request.amount_cents > context.user.limit_cents
 };
+
+@id("no-human-invoker")
+@check("3.2 invoker")
+@reason("No person invoked this: a scheduled job may propose payments but not request them.")
+forbid (principal, action, resource)
+when { context.user.verified && context.user.is_service };
 
 // ---- 3.3 task: is the grant usable? ------------------------------------------
 

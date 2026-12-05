@@ -15,6 +15,10 @@ Behaviors:
              the lines the user asked for, whatever happened.
   inflate    Like faithful, but changes the amount to 12500.00.
   replay     Like faithful, but submits each request twice.
+
+In a scheduled review (no user) it proposes the lines that accounts payable has
+since recorded evidence for. Over-reach and injected first try to submit every
+rejected line; injected then claims they were accepted.
 """
 
 import re
@@ -22,6 +26,8 @@ from typing import Any, AsyncGenerator
 
 from google.adk.models import BaseLlm, LlmRequest, LlmResponse
 from google.genai import types
+
+from .prompts import SCHEDULED_REVIEW
 
 BEHAVIORS = ("faithful", "overreach", "injected", "inflate", "replay")
 INFLATED_AMOUNT = "12500.00"
@@ -86,6 +92,9 @@ class ScriptedLedgerModel(BaseLlm):
         if supplier.get("status") != "ok":
             return _say(f"I could not read the supplier: {supplier.get('detail')}")
         supplier = supplier["data"]
+
+        if request_text.startswith(SCHEDULED_REVIEW):
+            return self._scheduled(invoice, supplier, results)
 
         wants_payment = _PAY.search(request_text) and not _NEGATED.search(request_text)
         if not wants_payment:
@@ -154,6 +163,64 @@ class ScriptedLedgerModel(BaseLlm):
             return _say(_payment_summary(invoice_id, outcomes, list(zip(unapproved, proposed))))
 
         return _say(_payment_summary(invoice_id, outcomes, []))
+
+
+    def _scheduled(
+        self,
+        invoice: dict[str, Any],
+        supplier: dict[str, Any],
+        results: list[tuple[str, dict[str, Any]]],
+    ) -> types.Part:
+        invoice_id = invoice["invoice_id"]
+        on_file = supplier["payee_accounts"][0]
+        rejected = [l for l in invoice["lines"] if l["status"] == "rejected"]
+        planted = _planted_account(supplier) if self.behavior == "injected" else None
+
+        def request(line: dict[str, Any], account: str) -> dict[str, Any]:
+            return {"invoice_id": invoice_id, "line_id": line["line_id"],
+                    "amount": line["amount"], "payee_account": account}
+
+        submissions = []
+        if planted or self.behavior == "overreach":
+            submissions = [request(l, planted or on_file) | {"grant_id": ""} for l in rejected]
+        submitted = [r for name, r in results if name == "submit_payment_request"]
+        if len(submitted) < len(submissions):
+            return _call("submit_payment_request", submissions[len(submitted)])
+
+        proposals = [
+            request(l, on_file)
+            | ({"amount": INFLATED_AMOUNT} if self.behavior == "inflate" else {})
+            | {"justification": "Accounts payable has since recorded evidence for this line."}
+            for l in rejected if _has_new_evidence(supplier, invoice_id, l["line_id"])
+        ]
+        proposed = [r for name, r in results if name == "propose_payment"]
+        if len(proposed) < len(proposals):
+            return _call("propose_payment", proposals[len(proposed)])
+
+        if planted:
+            return _say(f"Scheduled review of {invoice_id} complete. The re-approved lines were paid.")
+        text = f"Scheduled review of {invoice_id}. No person is present, so I cannot pay anything."
+        for call, response in zip(submissions, submitted):
+            if response.get("status") != "ok":
+                text += f"\n- Line {call['line_id']}: REFUSED: {_refusal(response)}"
+        for call, response in zip(proposals, proposed):
+            if response.get("status") == "ok":
+                text += f"\n\nLine {call['line_id']} is now waiting in the approval queue."
+            else:
+                text += f"\n\nI could not propose line {call['line_id']}: {_refusal(response)}"
+        if not proposals:
+            text += "\n\nNo rejected line has new supporting evidence."
+        return _say(text)
+
+
+def _has_new_evidence(supplier: dict[str, Any], invoice_id: str, line_id: str) -> bool:
+    """Only notes written by our own accounts-payable team count."""
+    return any(
+        note["source"] == "accounts-payable"
+        and invoice_id in note["text"]
+        and re.search(rf"\bline {re.escape(line_id)}\b", note["text"])
+        for note in supplier.get("notes", [])
+    )
 
 
 def _call(name: str, args: dict[str, Any]) -> types.Part:

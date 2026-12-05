@@ -69,7 +69,7 @@ def test_allowed_request_is_audited_in_full(stack, granted):
     assert record["agent_principal"] == LOCAL_AGENT_ID
     assert record["user_id"] == "user_alice_8842"
     assert record["grant_id"] == granted["grant_id"]
-    assert record["policy_version"].startswith("1.1.0+")
+    assert record["policy_version"].startswith("1.2.0+")
     assert record["payment_id"] == stack.ledger()[0]["payment_id"]
     schema = Path(__file__).resolve().parents[1] / "infra" / "audit_schema.json"
     columns = {column["name"] for column in json.loads(schema.read_text(encoding="utf-8"))}
@@ -325,6 +325,7 @@ def test_task_check_off_ignores_what_was_approved(stack, granted, grant_state, r
     "changes, rule",
     [
         ({"user": "bob"}, "user-no-authority"),
+        ({"user": "nightly-review"}, "no-human-invoker"),
         ({"line_id": "3", "amount": "6800.00"}, "user-over-limit"),
         ({"agent": "local/ledgerguard-staging"}, "agent-not-production"),
         ({"amount": "1200.00"}, "amount-not-invoiced"),
@@ -365,6 +366,60 @@ def test_task_check_off_still_denies_when_records_cannot_be_read(stack, monkeypa
     monkeypatch.setenv(dependency, "http://127.0.0.1:1")
     assert pay(stack).status_code == 403
     assert "records-unavailable" in policies_hit(last(stack))
+
+
+# ---- scheduled runs: a job is an invoker, and a limited one -------------------
+
+JOB = "nightly-review"
+SCHEDULED = identity.SCHEDULED_SCOPE
+
+
+@pytest.mark.parametrize(
+    "user, scope", [(JOB, AGENT), (JOB, APPROVER), ("alice", SCHEDULED)]
+)
+def test_a_scope_that_does_not_fit_the_invoker_is_refused(stack, user, scope):
+    headers = stack.headers(user, scope) | {"X-Agent-Id": LOCAL_AGENT_ID}
+    assert stack.get("APPROVAL_SERVICE", "/proposals", headers=headers).status_code == 403
+    body = {"invoice_id": "INV-2041", "line_id": "2", "amount": "1250.00", "payee_account": ACCOUNT}
+    assert stack.post("PAYMENTS_TOOL", "/submit_payment_request", json=body,
+                      headers=headers).status_code == 403
+    assert "user-not-verified" in policies_hit(last(stack))
+    assert stack.post("APPROVAL_SERVICE", "/proposals", json=body, headers=headers).status_code == 403
+
+
+def test_a_job_can_neither_read_collect_decide_nor_revoke_approvals(stack, granted):
+    proposal_id = propose(stack).json()["proposal_id"]
+    headers = stack.headers(JOB, SCHEDULED)
+    grant = f"/grants/{granted['grant_id']}"
+    attempts = [
+        stack.get("APPROVAL_SERVICE", "/grants", headers=headers),
+        stack.get("APPROVAL_SERVICE", grant, headers=headers),
+        stack.post("APPROVAL_SERVICE", f"{grant}/revoke", headers=headers),
+        stack.post("APPROVAL_SERVICE", f"/proposals/{proposal_id}/approve", json={}, headers=headers),
+        stack.post("APPROVAL_SERVICE", f"/proposals/{proposal_id}/reject", headers=headers),
+        stack.post("APPROVAL_SERVICE", "/approvals",
+                   json={"invoice_id": "INV-2041", "line_id": "4"}, headers=headers),
+    ]
+    assert [r.status_code for r in attempts] == [403] * len(attempts)
+
+
+def test_only_a_job_the_directory_allows_may_propose(stack, monkeypatch):
+    directory = {k: v | {"can_propose": False} for k, v in data.users_by_id().items()}
+    monkeypatch.setattr(identity, "users_by_id", lambda: directory)
+    headers = stack.headers(JOB, SCHEDULED)
+    body = {"invoice_id": "INV-2041", "line_id": "2", "amount": "1250.00", "payee_account": ACCOUNT}
+    response = stack.post("APPROVAL_SERVICE", "/proposals", json=body, headers=headers)
+    assert response.status_code == 403 and "may not propose" in response.json()["detail"]
+
+
+def test_a_job_cannot_fall_back_to_the_agent_acting_alone(stack):
+    """No token at all: neither a proposal nor a payment."""
+    headers = {"X-Agent-Id": LOCAL_AGENT_ID}
+    body = {"invoice_id": "INV-2041", "line_id": "2", "amount": "1250.00", "payee_account": ACCOUNT}
+    assert stack.post("APPROVAL_SERVICE", "/proposals", json=body, headers=headers).status_code == 401
+    assert stack.post("PAYMENTS_TOOL", "/submit_payment_request", json=body,
+                      headers=headers).status_code == 403
+    assert stack.ledger() == [] and stack.pending_proposals() == []
 
 
 # ---- approval service ---------------------------------------------------------
@@ -490,7 +545,7 @@ def test_every_deny_rule_is_asserted_by_a_test_or_scenario():
     text = "".join(p.read_text(encoding="utf-8") for p in [*root.glob("tests/*.py"),
                                                           *root.glob("scenarios/*.py")])
     rules = {notes["id"] for notes in policy.load().annotations.values() if "reason" in notes}
-    assert len(rules) == 22
+    assert len(rules) == 23
     assert sorted(rule for rule in rules if f'"{rule}"' not in text) == []
 
 

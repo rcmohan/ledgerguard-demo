@@ -28,14 +28,17 @@ def money(value: int) -> str:
 
 
 @lru_cache(maxsize=None)
-def _users(path: str) -> dict[str, dict[str, Any]]:
-    return {u["user_id"]: u for u in json.loads(Path(path).read_text(encoding="utf-8"))}
+def _users(directory: str) -> dict[str, dict[str, Any]]:
+    records = []
+    for name in ("users.json", "service_invokers.json"):
+        records += json.loads((Path(directory) / name).read_text(encoding="utf-8"))
+    return {record["user_id"]: record for record in records}
 
 
 def users_by_id() -> dict[str, dict[str, Any]]:
-    """The finance role directory: who may approve, and up to what amount."""
-    data_dir = Path(os.environ.get("LEDGERGUARD_DATA_DIR", ROOT / "data"))
-    return _users(str(data_dir / "users.json"))
+    """The finance role directory: people, and the scheduled jobs that may invoke
+    the agent without one. It says who may approve, and up to what amount."""
+    return _users(str(os.environ.get("LEDGERGUARD_DATA_DIR", ROOT / "data")))
 
 
 def database(env: str, filename: str) -> sqlite3.Connection:

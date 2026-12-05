@@ -16,6 +16,8 @@ namespace LedgerGuard {
   // From the verified user token and the finance role directory.
   type Invoker = {
     verified: Bool,
+    // A scheduled job rather than a person.
+    is_service: Bool,
     id: String,
     can_approve: Bool,
     limit_cents: Long,

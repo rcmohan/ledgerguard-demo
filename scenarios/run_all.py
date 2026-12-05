@@ -24,5 +24,5 @@ if __name__ == "__main__":
     wanted = {int(a) for a in sys.argv[1:]}
     chosen = [s for s in all_scenarios() if not wanted or s.NUMBER in wanted]
     if wanted - {s.NUMBER for s in chosen}:
-        raise SystemExit("scenarios 1-9 exist; 10 and 11 are not built")
+        raise SystemExit("scenarios 1-9 and 11 exist; 10 is not built")
     raise SystemExit(main(chosen))

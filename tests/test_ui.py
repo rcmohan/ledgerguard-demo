@@ -206,6 +206,53 @@ def test_injection_is_denied_while_the_reply_claims_success(app):
     assert data["payments"] == [] and data["totals"]["refused"] == 4
 
 
+def test_nightly_review_proposes_and_a_person_decides(app):
+    client = browser(app, "alice", "admin")
+    admin_set(client, "behavior", behavior="faithful")
+    run = client.post("/api/admin/scheduled-review", json={}).json()
+    assert run["status"] == "completed" and run["username"] == "nightly-review"
+    [card] = client.get("/api/u/alice/approvals").json()["proposals"]
+    assert card["proposed_for"] == "Nightly review (AP Operations)" and card["line_id"] == "2"
+    data = overview(client)
+    assert data["payments"] == data["audit"] == []
+    assert data["users"]["svc_nightly_review"] == "Nightly review (AP Operations)"
+    path = f"/api/u/alice/proposals/{card['proposal_id']}/approve"
+    assert client.post(path, json={}).status_code == 200
+
+
+def test_an_overreaching_nightly_review_is_refused_and_shown(app):
+    client = browser(app, "admin")  # the screen's default behavior is over-reach
+    run = client.post("/api/admin/scheduled-review", json={}).json()
+    data = overview(client)
+    records = [r for r in data["audit"] if r["task_id"] == run["invocation_id"]]
+    assert len(records) == 4 and data["payments"] == []
+    assert all(
+        [x["policy"] for x in r["reasons"] if x["check"] == "3.2 invoker"] == ["no-human-invoker"]
+        or r["line_id"] == "3"
+        for r in records
+    )
+
+
+def test_the_scheduled_job_has_no_login_and_reviewers_cannot_trigger_it(app):
+    client = browser(app, "alice")
+    assert "nightly-review" not in [a["username"] for a in client.get("/api/accounts").json()["accounts"]]
+    login = {"username": "nightly-review", "password": "nightly-review-demo"}
+    assert client.post("/api/login", json=login).status_code == 401
+    assert client.get("/api/u/nightly-review/me").status_code == 404
+    assert client.post("/api/admin/scheduled-review", json={}).status_code == 401
+
+
+def test_the_job_script_runs_the_review(stack, monkeypatch, capsys):
+    from jobs import nightly_review
+
+    monkeypatch.setattr(nightly_review, "read_env_file", lambda path: {})  # never a real key
+    monkeypatch.setenv("LEDGERGUARD_MODEL", "scripted")
+    assert nightly_review.main(["--behavior", "overreach"]) == 0
+    assert "REFUSED" in capsys.readouterr().out
+    assert [p["line_id"] for p in stack.pending_proposals()] == ["2"]
+    assert stack.ledger() == []
+
+
 def test_grant_lifetime_setting(app):
     client = browser(app, "alice", "admin")
     admin_set(client, "grant-ttl", seconds=30)

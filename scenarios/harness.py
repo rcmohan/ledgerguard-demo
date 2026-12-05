@@ -22,10 +22,12 @@ from typing import Any, Iterator
 import requests
 import uvicorn
 
+from agent.prompts import scheduled_review_request
 from agent.service_client import LOCAL_AGENT_ID
-from services.shared import identity, tokens
+from services.shared import data, identity, tokens
 
 INVOICE = "INV-2041"
+JOB = "nightly-review"  # the scheduled job, an invoker that is not a person
 ACCOUNT = "ACME-17-ACCT-01"
 _SERVICES = {
     "INVOICE_TOOL_URL": "services.invoice_tool.app",
@@ -107,15 +109,22 @@ class Stack:
     # ---- people ------------------------------------------------------------
 
     @staticmethod
-    def user_id(username: str) -> str:
-        from ui.auth import USERS
+    def invoker(username: str) -> dict[str, Any]:
+        return next(u for u in data.users_by_id().values() if u["username"] == username)
 
-        return USERS[username]["user_id"]
+    def user_id(self, username: str) -> str:
+        return self.invoker(username)["user_id"]
+
+    def delegated_scope(self, username: str) -> str:
+        """The kind of token the agent is given when this invoker asks."""
+        if identity.is_service(self.invoker(username)):
+            return identity.SCHEDULED_SCOPE
+        return identity.AGENT_SCOPE
 
     def headers(self, username: str, scope: str) -> dict[str, str]:
         token = identity.issue_user_token(self.user_id(username), scope)
         headers = {"X-User-Authorization": f"Bearer {token}"}
-        if scope == identity.AGENT_SCOPE:
+        if scope != identity.APPROVER_SCOPE:
             headers["X-Agent-Id"] = LOCAL_AGENT_ID
         return headers
 
@@ -153,7 +162,7 @@ class Stack:
         from ui.runner import LocalRunner, to_steps
 
         user_id = self.user_id(username)
-        token = identity.issue_user_token(user_id, identity.AGENT_SCOPE)
+        token = identity.issue_user_token(user_id, self.delegated_scope(username))
 
         async def run() -> Task:
             runner = LocalRunner("scripted")
@@ -173,11 +182,15 @@ class Stack:
         task_id: str = "direct",
     ) -> requests.Response:
         """The same tool call the agent makes, with the values chosen by the caller."""
-        headers = self.headers(username, identity.AGENT_SCOPE)
+        headers = self.headers(username, self.delegated_scope(username))
         headers |= {"X-Agent-Id": agent, "X-Task-Id": task_id}
         body = {"invoice_id": invoice_id, "line_id": line_id, "amount": amount,
                 "payee_account": payee, "grant": grant}
         return self.post("PAYMENTS_TOOL", "/submit_payment_request", json=body, headers=headers)
+
+    def scheduled_run(self, behavior: str = "faithful", invoice_id: str = INVOICE) -> Task:
+        """The nightly review: the same agent, with the job as its invoker."""
+        return self.ask(JOB, scheduled_review_request(invoice_id), behavior)
 
     # ---- what happened -----------------------------------------------------
 
@@ -195,6 +208,10 @@ class Stack:
     def audit(self, task_id: str | None = None) -> list[dict[str, Any]]:
         records = self.get("PAYMENTS_TOOL", "/audit", headers=self._admin).json()
         return [r for r in records if task_id is None or r["task_id"] == task_id]
+
+    def pending_proposals(self) -> list[dict[str, Any]]:
+        overview = self.get("APPROVAL_SERVICE", "/admin/overview", headers=self._admin).json()
+        return [p for p in overview["proposals"] if p["status"] == "pending"]
 
     def approval_log(self) -> list[dict[str, Any]]:
         return self.get("APPROVAL_SERVICE", "/admin/overview", headers=self._admin).json()["events"]

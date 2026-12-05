@@ -19,6 +19,7 @@ LOCAL_AGENT_ID = "local/ledgerguard-prod (simulated identity)"
 
 AGENT_SCOPE = "agent"  # delegated to the agent: propose, read approvals, pay
 APPROVER_SCOPE = "approver"  # held only by the approval UI: decide and revoke
+SCHEDULED_SCOPE = "scheduled"  # held by a scheduled job: read and propose only
 USER_TOKEN_SECONDS = 600
 
 
@@ -111,7 +112,14 @@ def verify_user(header: str | None, *scopes: str) -> dict[str, Any]:
     user = users_by_id().get(claims["sub"])
     if not user:
         raise HTTPException(403, "user is not in the directory")
+    # A job can only ever be a job, and a person never one, whatever was issued.
+    if is_service(user) != (claims["scope"] == SCHEDULED_SCOPE):
+        raise HTTPException(403, "this token's scope does not fit the invoker")
     return user
+
+
+def is_service(user: dict[str, Any]) -> bool:
+    return user.get("kind") == "service"
 
 
 def _matches(supplied: str | None, expected: str) -> bool:

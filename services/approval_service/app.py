@@ -8,7 +8,9 @@ The service fills in the amount, supplier and payee from the organization's
 records; it never takes the agent's word for them.
 
 Who may call what:
-  propose, read own grants  the agent, with the user's delegated ("agent") token
+  propose                   the agent, for a user ("agent") or a scheduled job
+                            ("scheduled") that the directory allows to propose
+  read own grants           the agent, with the user's delegated ("agent") token
   approve, reject, revoke   a person, with an "approver" token the agent never holds
   /registry                 the payments tool only
 """
@@ -25,7 +27,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.shared import data, identity, tokens
-from services.shared.identity import AGENT_SCOPE, APPROVER_SCOPE
+from services.shared.identity import AGENT_SCOPE, APPROVER_SCOPE, SCHEDULED_SCOPE
 
 MAX_TTL_SECONDS = 15 * 60
 
@@ -216,7 +218,9 @@ def propose(
     x_user_authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     _require_agent(authorization, x_agent_id)
-    user = identity.verify_user(x_user_authorization, AGENT_SCOPE)
+    user = identity.verify_user(x_user_authorization, AGENT_SCOPE, SCHEDULED_SCOPE)
+    if identity.is_service(user) and not user.get("can_propose"):
+        raise HTTPException(403, f"{user['display_name']} may not propose payments")
     facts = _facts(body.invoice_id, body.line_id)
 
     problems = []

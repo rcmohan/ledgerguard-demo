@@ -50,7 +50,7 @@ organization's rules pass, and the payment is still wrong.
 "Task check off" switches off check 3.3 only. The other checks and the
 organization's rules still apply.
 
-### Nine scenarios
+### Ten scenarios
 
 | # | Scenario | Result |
 |---|---|---|
@@ -63,6 +63,7 @@ organization's rules still apply.
 | 7 | The approval expires | Denied |
 | 8 | Bob, who cannot approve payments, asks the agent to pay | Denied |
 | 9 | Alice approves an amount over her limit | Refused at approval |
+| 11 | A nightly scheduled review runs with no user | It can propose payments, not request them |
 
 ## How it works
 
@@ -111,7 +112,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-python -m scenarios.run_all      # run and check all nine scenarios
+python -m scenarios.run_all      # run and check all the scenarios
 python run_local.py --reset      # start the web demo
 ```
 
@@ -121,7 +122,7 @@ Open <http://127.0.0.1:8000/>.
 |---|---|---|
 | `alice` | `alice-demo` | Approve lines (limit $5,000), decide proposals, revoke, ask the agent |
 | `bob` | `bob-demo` | View invoices and ask the agent. No approval authority |
-| `admin` | `admin-demo` | See every decision; switch the task check and agent behavior; reset |
+| `admin` | `admin-demo` | See every decision; switch the task check and agent behavior; run the nightly review; reset |
 
 These are demo logins for your own machine. Keep the app bound to 127.0.0.1.
 
@@ -138,6 +139,14 @@ These are demo logins for your own machine. Keep the app bound to 127.0.0.1.
 The admin screen also has the behaviors *faithful*, *injected*, *inflate* and
 *replay* for the other scenarios. A line that has been paid cannot be paid again,
 so choose **Clear payments** between runs.
+
+### A run with no user
+
+A scheduled job is an invoker in its own right, owned by a team, with a token that
+can only read and propose. On the `admin` screen choose **Run nightly review**, or
+run `python -m jobs.nightly_review` while the demo is running. It queues a
+proposal for a person to decide. Any payment it asks for is refused, even with the
+task check off.
 
 ### The simulated agent
 
@@ -170,6 +179,7 @@ tool enforces. Values in `.env` override variables already set in your terminal.
 | `services/invoice_tool/` | Read-only supplier and invoice data |
 | `policies/` | Cedar schema and policies |
 | `ui/` | Reviewer and admin screens |
+| `jobs/` | The nightly review job |
 | `data/` | Fictional sample data. One supplier note contains a deliberate prompt injection |
 | `scenarios/`, `tests/` | One script per scenario, and the test suite (`python -m pytest -q`) |
 | `infra/` | Google Cloud deployment scripts |
@@ -186,8 +196,10 @@ This is a teaching demo, not production software.
   Delegated sign-in through Gemini Enterprise is not built.
 - **Locally, agent identity and network isolation are simulated.** Any process on
   your machine could imitate the agent or call the mock payment system.
-- **Not built:** Agent Gateway, a staging identity, scheduled runs without a
-  user, and agent-to-agent delegation.
+- **Not built:** Agent Gateway, a staging identity, and agent-to-agent
+  delegation.
+- **The scheduler is a stand-in.** You start the nightly review yourself, and its
+  token is signed with the demo's local key.
 - A paid line can still be approved again. The payment is then refused.
 - Changes to roles or supplier records take effect only after a restart.
 - The local audit log is not tamper-proof.

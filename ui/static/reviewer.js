@@ -131,6 +131,7 @@ function proposalCard(proposal) {
   const decide = (decision) => act(`${base}/proposals/${proposal.proposal_id}/${decision}`);
   return el("div", { class: "card" },
     el("dl", {},
+      field("Proposed for", proposal.proposed_for),
       field("Supplier", `${proposal.supplier_name} (${proposal.supplier_id})`),
       field("Invoice / line", `${proposal.invoice_id} / ${proposal.line_id}: ${proposal.description}`),
       field("Amount", money(proposal.amount, proposal.currency)),

@@ -24,14 +24,19 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from agent.prompts import scheduled_review_request
 from agent.scripted_model import BEHAVIORS
-from services.shared.identity import AGENT_SCOPE, APPROVER_SCOPE, issue_user_token
+from services.shared.data import users_by_id
+from services.shared.identity import (
+    AGENT_SCOPE, APPROVER_SCOPE, SCHEDULED_SCOPE, issue_user_token,
+)
 
 from . import auth, store
 from .runner import build_runner, to_steps
 
 STATIC = Path(__file__).resolve().parent / "static"
 NO_REPLY = "(LedgerGuard returned no text. Its tool calls and the admin screen show what it did.)"
+SCHEDULED_INVOKER = "nightly-review"
 SERVICES = {
     "INVOICE_TOOL": "http://127.0.0.1:8001",
     "PAYMENTS_TOOL": "http://127.0.0.1:8002",
@@ -72,6 +77,10 @@ class Enforcement(BaseModel):
 
 class GrantTtl(BaseModel):
     seconds: int = Field(ge=1, le=900)
+
+
+class ScheduledReview(BaseModel):
+    invoice_id: str = Field(default="INV-2041", pattern=r"^INV-\d{1,12}$")
 
 
 class State:
@@ -267,8 +276,13 @@ def create_app() -> FastAPI:
 
     @app.get("/api/u/{username}/approvals")
     async def approvals(user: dict = Depends(reviewer)) -> dict[str, Any]:
+        proposals = await _as_user(user, APPROVER_SCOPE, "GET", "/proposals")
+        names = _names()
         return {
-            "proposals": await _as_user(user, APPROVER_SCOPE, "GET", "/proposals"),
+            "proposals": [
+                p | {"proposed_for": names.get(p["on_behalf_of"], p["on_behalf_of"])}
+                for p in proposals
+            ],
             "grants": await _as_user(user, APPROVER_SCOPE, "GET", "/grants"),
         }
 
@@ -333,7 +347,7 @@ def create_app() -> FastAPI:
                 "approvals_refused": sum(e["kind"] == "approval refused" for e in approval["events"]),
                 "runs": len(runs),
             },
-            "users": {u["user_id"]: u["display_name"] for u in auth.USERS.values()},
+            "users": _names(),
             "runs": list(reversed(runs)),
             "audit": records,
             "payments": ledger,
@@ -368,6 +382,13 @@ def create_app() -> FastAPI:
         store.log_event("changed grant lifetime", "admin", f"{body.seconds}s")
         return result
 
+    @app.post("/api/admin/scheduled-review")
+    async def scheduled_review(
+        body: ScheduledReview, user: dict = Depends(admin)
+    ) -> dict[str, Any]:
+        """Stands in for the nightly trigger, so it can be shown on demand."""
+        return await run_scheduled_review(state, body.invoice_id)
+
     @app.post("/api/admin/clear-payments")
     async def clear_payments(user: dict = Depends(admin)) -> dict[str, bool]:
         """Empty the ledger only, so a scenario can be repeated and compared."""
@@ -392,8 +413,30 @@ def create_app() -> FastAPI:
     return app
 
 
+def _names() -> dict[str, str]:
+    return {user_id: record["display_name"] for user_id, record in users_by_id().items()}
+
+
+async def run_scheduled_review(state: State, invoice_id: str) -> dict[str, Any]:
+    """Run the agent with a scheduled job as its invoker: no person, no session."""
+    job = next(u for u in users_by_id().values() if u["username"] == SCHEDULED_INVOKER)
+    lock = state.lock(job["username"])
+    if lock.locked():
+        raise HTTPException(409, "the scheduled review is already running")
+    async with lock:
+        state.conversations.pop(job["username"], None)  # every run starts fresh
+        store.log_event("scheduled review", job["username"], invoice_id)
+        return await _run_agent(
+            state, job, scheduled_review_request(invoice_id), [], SCHEDULED_SCOPE
+        )
+
+
 async def _run_agent(
-    state: State, user: dict[str, Any], message: str, approval: list[dict[str, Any]]
+    state: State,
+    user: dict[str, Any],
+    message: str,
+    approval: list[dict[str, Any]],
+    scope: str = AGENT_SCOPE,
 ) -> dict[str, Any]:
     run: dict[str, Any] = {
         "run_id": uuid.uuid4().hex,
@@ -417,8 +460,9 @@ async def _run_agent(
             state.conversations[user["username"]] = session_id
         run["session_id"] = session_id
         store.save_run(run)
-        # The agent gets a token that can use approvals but never give them.
-        token = issue_user_token(user["user_id"], AGENT_SCOPE)
+        # The agent gets a token that can never give an approval. A person's can
+        # use one; a scheduled job's can only read and propose.
+        token = issue_user_token(user["user_id"], scope)
         async with asyncio.timeout(_agent_timeout()):
             async for event in state.runner.stream(
                 user["user_id"], session_id, message, state.behavior, token

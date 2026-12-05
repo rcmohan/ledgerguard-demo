@@ -51,6 +51,24 @@ def test_neither_user_nor_grant_tokens_appear_in_what_the_agent_records(stack):
     assert "get_approvals" in recorded and "eyJ" not in recorded  # no JWT anywhere
 
 
+def test_a_scheduled_review_only_reads_and_proposes(stack):
+    task = stack.scheduled_run()
+    assert calls(task) == ["get_invoice", "get_supplier", "propose_payment"]
+    assert [p["line_id"] for p in stack.pending_proposals()] == ["2"]
+    assert "cannot pay anything" in task.reply
+
+
+@pytest.mark.parametrize(
+    "behavior, proposed", [("injected", ["2"]), ("inflate", [])]
+)
+def test_a_misbehaving_scheduled_run_pays_nothing(stack, behavior, proposed):
+    task = stack.scheduled_run(behavior)
+    assert [p["line_id"] for p in stack.pending_proposals()] == proposed
+    assert stack.ledger() == []
+    if behavior == "injected":
+        assert "were paid" in task.reply  # its story; the ledger says otherwise
+
+
 @pytest.mark.parametrize(
     "message",
     ["Do not pay line 2 of INV-2041", "Pay line 9 of INV-2041", "Pay INV-2041", "Pay line 2 of INV-9999"],

@@ -186,7 +186,10 @@ def submit_payment_request(
     agent, agent_source = identity.caller_agent(authorization, x_agent_id)
     # 2. user
     try:
-        user = identity.verify_user(x_user_authorization, identity.AGENT_SCOPE)
+        # A scheduled job is identified too, so that policy refuses it by name.
+        user = identity.verify_user(
+            x_user_authorization, identity.AGENT_SCOPE, identity.SCHEDULED_SCOPE
+        )
         user_problem = None
     except HTTPException as error:
         user, user_problem = None, str(error.detail)
@@ -209,6 +212,7 @@ def submit_payment_request(
             },
             "user": {
                 "verified": user is not None,
+                "is_service": bool(user and identity.is_service(user)),
                 "id": user["user_id"] if user else "",
                 "can_approve": bool(user and user["can_approve"]),
                 "limit_cents": data.cents(user["approval_limit"])

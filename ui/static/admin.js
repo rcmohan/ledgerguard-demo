@@ -239,6 +239,15 @@ for (const [id, path, body] of [
     act(path, body(event.target.value));
   });
 }
+$("#nightly").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await act("/api/admin/scheduled-review", {});
+  } finally {
+    button.disabled = false;
+  }
+});
 $("#clear-payments").addEventListener("click", () => {
   if (confirm("Empty the payment ledger? Requests, approvals and the audit log are kept.")) {
     act("/api/admin/clear-payments", {});
