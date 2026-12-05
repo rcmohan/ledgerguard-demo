@@ -66,14 +66,23 @@ organization's rules still apply.
 
 ## How it works
 
-```
-reviewer ─ approver token ─► approval service ─ signed grant (one line, once, 15 min)
-    │                              ▲   ▲
-    └─ agent token ─► LedgerGuard ─┘   │ status, consume
-                          │            │
-                          └─ request + grant ─► payments tool ─► payment system
-                                                     │
-                                                     └─► execution audit log
+```mermaid
+flowchart TB
+    R([Reviewer])
+    A[Approval service]
+    L[LedgerGuard agent]
+    P[Payments tool]
+    S[Payment system]
+    D[(Execution audit log)]
+
+    R -->|approver token| A
+    R -->|agent token| L
+    L -->|propose payment| A
+    A -->|"signed grant<br/>(one line, once, 15 min)"| L
+    L -->|request + grant| P
+    P -->|"status, consume"| A
+    P -->|allowed requests only| S
+    P -->|every decision| D
 ```
 
 1. The agent **proposes** an exact payment, or a reviewer picks a line.
