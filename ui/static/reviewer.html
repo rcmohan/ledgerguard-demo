@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LedgerGuard</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/reviewer.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="who">LedgerGuard</h1>
+      <div id="role" class="small muted"></div>
+    </div>
+    <div class="row">
+      <span id="mode" class="badge"></span>
+      <a href="/">Switch account</a>
+      <button id="logout" class="secondary">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div id="notice" class="notice small"></div>
+    <div id="error" class="error hidden" role="alert"></div>
+    <div id="result" aria-live="polite"></div>
+    <div class="columns">
+      <section>
+        <div class="panel">
+          <h2>Invoices</h2>
+          <div id="invoice-tabs" class="row tabs"></div>
+          <div id="invoice"></div>
+        </div>
+        <div class="panel">
+          <h2>Waiting for approval</h2>
+          <div id="proposals"></div>
+        </div>
+        <div id="grants-panel" class="panel hidden">
+          <h2>My approvals</h2>
+          <div id="grants" class="table-wrap"></div>
+        </div>
+        <div class="panel">
+          <h2>Supplier</h2>
+          <div id="supplier" class="small"></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="row spread">
+          <h2>Ask LedgerGuard</h2>
+          <button id="new" class="secondary">New conversation</button>
+        </div>
+        <div id="chat" class="chat" aria-live="polite"></div>
+        <div id="quick" class="row"></div>
+        <form id="form">
+          <p><textarea id="message" rows="2" maxlength="2000" placeholder="e.g. review INV-2041" aria-label="Message to LedgerGuard"></textarea></p>
+          <button type="submit">Send</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

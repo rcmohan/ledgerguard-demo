@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LedgerGuard admin</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/admin.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>LedgerGuard · What happened</h1>
+      <div class="small muted">Requests, decisions and payments. Refreshes every 3 seconds.</div>
+    </div>
+    <div class="row">
+      <label class="row small">Task check (3.3)
+        <select id="enforcement">
+          <option value="enforce">on</option>
+          <option value="off">off (show the failure)</option>
+        </select>
+      </label>
+      <label id="behavior-control" class="row small hidden">Simulated agent
+        <select id="behavior"></select>
+      </label>
+      <label class="row small">New grants last
+        <select id="ttl">
+          <option value="900">15 minutes</option>
+          <option value="30">30 seconds</option>
+        </select>
+      </label>
+      <span id="mode" class="badge"></span>
+      <button id="clear-payments" class="secondary" title="Empties the ledger. Keeps requests, approvals and the audit log.">Clear payments</button>
+      <button id="reset" class="secondary">Reset demo</button>
+      <a href="/">Switch account</a>
+      <button id="logout" class="secondary">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div id="notice" class="notice small"></div>
+    <div id="error" class="error hidden" role="alert"></div>
+    <div id="problem" class="error hidden" role="alert"></div>
+    <div id="tiles" class="tiles"></div>
+    <section class="panel">
+      <h2>Requests: what was asked, what the agent said, what was decided</h2>
+      <div id="runs"></div>
+    </section>
+    <section class="panel">
+      <h2>Execution audit log <span class="small muted">written by the payments tool</span></h2>
+      <div id="audit" class="table-wrap"></div>
+    </section>
+    <section class="panel">
+      <h2>Approvals <span class="small muted">written by the approval service</span></h2>
+      <div id="approvals"></div>
+    </section>
+    <section class="panel">
+      <h2>Payment system ledger</h2>
+      <div id="ledger" class="table-wrap"></div>
+    </section>
+    <section class="panel">
+      <h2>Activity</h2>
+      <div id="events" class="table-wrap"></div>
+    </section>
+  </main>
+</body>
+</html>

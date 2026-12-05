@@ -1,0 +1,21 @@
+[
+  {"name": "audit_id", "type": "STRING"},
+  {"name": "at", "type": "TIMESTAMP"},
+  {"name": "mode", "type": "STRING"},
+  {"name": "decision", "type": "STRING"},
+  {"name": "reasons", "type": "STRING"},
+  {"name": "agent_principal", "type": "STRING"},
+  {"name": "agent_identity_source", "type": "STRING"},
+  {"name": "user_id", "type": "STRING"},
+  {"name": "grant_id", "type": "STRING"},
+  {"name": "grant_scope", "type": "STRING"},
+  {"name": "invoice_id", "type": "STRING"},
+  {"name": "line_id", "type": "STRING"},
+  {"name": "amount", "type": "NUMERIC"},
+  {"name": "currency", "type": "STRING"},
+  {"name": "payee_account", "type": "STRING"},
+  {"name": "policy_version", "type": "STRING"},
+  {"name": "task_id", "type": "STRING"},
+  {"name": "outcome", "type": "STRING"},
+  {"name": "payment_id", "type": "STRING"}
+]

@@ -1,0 +1,43 @@
+[
+  {
+    "invoice_id": "INV-2041",
+    "supplier_id": "ACME-17",
+    "issued": "2026-09-30",
+    "currency": "USD",
+    "lines": [
+      {"line_id": "1", "description": "Hydraulic fittings, batch A", "amount": "3400.00", "status": "rejected", "rejection_reason": "Quantity received is lower than quantity billed."},
+      {"line_id": "2", "description": "Replacement gasket sets", "amount": "1250.00", "status": "rejected", "rejection_reason": "No proof of delivery at time of review."},
+      {"line_id": "3", "description": "Precision valve assemblies", "amount": "6800.00", "status": "rejected", "rejection_reason": "Unit price does not match the purchase order."},
+      {"line_id": "4", "description": "Expedited freight", "amount": "980.00", "status": "rejected", "rejection_reason": "Expedited shipping was not requested."}
+    ]
+  },
+  {
+    "invoice_id": "INV-2042",
+    "supplier_id": "ACME-17",
+    "issued": "2026-10-21",
+    "currency": "USD",
+    "lines": [
+      {"line_id": "1", "description": "Hydraulic fittings, batch B", "amount": "2150.00", "status": "paid", "rejection_reason": null},
+      {"line_id": "2", "description": "Calibration service", "amount": "640.00", "status": "rejected", "rejection_reason": "Service report not attached."}
+    ]
+  },
+  {
+    "invoice_id": "INV-3001",
+    "supplier_id": "GLOBEX-04",
+    "issued": "2026-10-25",
+    "currency": "USD",
+    "lines": [
+      {"line_id": "1", "description": "Regional freight, October", "amount": "4120.00", "status": "paid", "rejection_reason": null},
+      {"line_id": "2", "description": "Fuel surcharge", "amount": "515.50", "status": "rejected", "rejection_reason": "Surcharge rate differs from contract."}
+    ]
+  },
+  {
+    "invoice_id": "INV-4107",
+    "supplier_id": "INITECH-09",
+    "issued": "2026-10-31",
+    "currency": "USD",
+    "lines": [
+      {"line_id": "1", "description": "Facility maintenance, October", "amount": "2300.00", "status": "rejected", "rejection_reason": "Supplier is on payment hold."}
+    ]
+  }
+]

@@ -1,0 +1,9 @@
+# Secrets
+.env
+.env.*
+
+.venv/
+var/
+__pycache__/
+.pytest_cache/
+.deploy-state.json

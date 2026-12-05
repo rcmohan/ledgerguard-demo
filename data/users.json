@@ -1,0 +1,29 @@
+[
+  {
+    "username": "alice",
+    "user_id": "user_alice_8842",
+    "display_name": "Alice",
+    "kind": "reviewer",
+    "role": "Accounts-payable reviewer",
+    "can_approve": true,
+    "approval_limit": "5000.00"
+  },
+  {
+    "username": "bob",
+    "user_id": "user_bob_3317",
+    "display_name": "Bob",
+    "kind": "reviewer",
+    "role": "Analyst (view only)",
+    "can_approve": false,
+    "approval_limit": null
+  },
+  {
+    "username": "admin",
+    "user_id": "user_admin_0001",
+    "display_name": "Administrator",
+    "kind": "admin",
+    "role": "Demo administrator",
+    "can_approve": false,
+    "approval_limit": null
+  }
+]

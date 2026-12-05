@@ -1,0 +1,8 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+google-auth[requests]==2.63.1
+requests==2.34.2
+PyJWT[crypto]==2.15.1
+cedarpy==4.12.2
+google-cloud-kms==3.19.0
+google-cloud-bigquery==3.47.0

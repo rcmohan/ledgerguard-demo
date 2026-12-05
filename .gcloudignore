@@ -1,0 +1,10 @@
+# Only the services, their data and the policies go into the Cloud Run image.
+*
+!Dockerfile
+!services
+!services/**
+!data
+!data/**
+!policies
+!policies/**
+**/__pycache__

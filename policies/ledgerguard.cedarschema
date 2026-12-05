@@ -1,0 +1,62 @@
+// What the payments tool tells the policy engine about one payment request.
+// Money is in cents.
+namespace LedgerGuard {
+  entity AgentGroup;
+  entity Agent in [AgentGroup];
+  entity InvoiceLine;
+
+  type PaymentRequest = {
+    invoice_id: String,
+    line_id: String,
+    amount_cents: Long,
+    currency: String,
+    payee_account: String,
+  };
+
+  // From the verified user token and the finance role directory.
+  type Invoker = {
+    verified: Bool,
+    id: String,
+    can_approve: Bool,
+    limit_cents: Long,
+  };
+
+  // From the signed grant and the grant registry. When `valid` is false the
+  // other fields are empty.
+  type ApprovalGrant = {
+    valid: Bool,
+    expired: Bool,
+    status: String,
+    subject: String,
+    agent: String,
+    invoice_id: String,
+    line_id: String,
+    amount_cents: Long,
+    currency: String,
+    payee_account: String,
+  };
+
+  // From the organization's own invoice and supplier records.
+  type OrgRecord = {
+    line_exists: Bool,
+    line_status: String,
+    amount_cents: Long,
+    currency: String,
+    supplier_status: String,
+    payee_accounts: Set<String>,
+    // From the payment system's ledger.
+    already_submitted: Bool,
+  };
+
+  action submitPaymentRequest appliesTo {
+    principal: [Agent],
+    resource: [InvoiceLine],
+    context: {
+      agent_id: String,
+      request: PaymentRequest,
+      user: Invoker,
+      grant: ApprovalGrant,
+      record: OrgRecord,
+    },
+  };
+}
