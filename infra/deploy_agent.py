@@ -45,7 +45,11 @@ RUNTIME_REQUIREMENTS = [
     "google-cloud-aiplatform==2.10.0",
     "google-auth[requests]==2.63.1",
     "requests==2.34.2",
+    # Used to serialize the agent here and load it there.
+    "cloudpickle==3.1.3",
+    "pydantic==2.14.4",
 ]
+PYTHON_VERSION_FIELD = "spec.package_spec.python_version"
 
 
 def client(project: str, location: str) -> Any:
@@ -55,6 +59,26 @@ def client(project: str, location: str) -> Any:
     return agentplatform.Client(
         project=project, location=location, http_options={"api_version": "v1beta1"}
     )
+
+
+def send_python_version(runtimes: Any) -> None:
+    """Make an update set the runtime's Python version.
+
+    SDK 2.10.0 puts the version in the request but leaves it out of the update
+    mask, so a runtime created without code keeps the service's default (3.10),
+    where our requirements cannot be installed.
+    """
+    prepare = runtimes._prepare_update_config
+
+    def with_version(**kwargs: Any) -> Any:
+        config = prepare(**kwargs)
+        fields = [f for f in config.get("update_mask", "").split(",") if f]
+        has_package = (config.get("spec") or {}).get("package_spec")
+        if has_package and PYTHON_VERSION_FIELD not in fields:
+            config["update_mask"] = ",".join([*fields, PYTHON_VERSION_FIELD])
+        return config
+
+    runtimes._prepare_update_config = with_version
 
 
 def require_state(args: argparse.Namespace) -> dict[str, str]:
@@ -165,7 +189,9 @@ def deploy(args: argparse.Namespace) -> None:
 
     from agent.agent import build_agent
 
-    client(args.project, state["region"]).runtimes.update(
+    runtimes = client(args.project, state["region"]).runtimes
+    send_python_version(runtimes)
+    runtimes.update(
         name=state["resource_name"],
         agent=AdkApp(agent=build_agent()),
         config={
