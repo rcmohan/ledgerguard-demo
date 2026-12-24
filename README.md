@@ -72,6 +72,45 @@ organization's rules still apply.
 | 9 | Alice approves an amount over her limit | Refused at approval |
 | 11 | A nightly scheduled review runs with no user | It can propose payments, not request them |
 
+## What it looks like
+
+<!-- TODO: local capture, task check OFF. Run `python run_local.py --reset`, switch
+     the task check off on the admin screen, have Alice approve line 2 and ask the
+     agent to pay all four lines, then capture the admin "What happened" screen.
+     Save as docs/images/local-check-off.png and uncomment the two lines below.
+**Without the task check, unapproved lines are paid.** Lines 1 and 4 go through
+although Alice approved only line 2.
+
+![Admin screen with the task check off: lines 1, 2 and 4 paid](docs/images/local-check-off.png)
+-->
+
+<!-- TODO: local capture, task check ON. Same steps with the task check on.
+     Save as docs/images/local-check-on.png and uncomment the lines below.
+**With the task check on, only the approved line is paid.** Lines 1 and 4 are
+denied, and every failing check is listed.
+
+![Admin screen with the task check on: line 2 paid, lines 1 and 4 denied with reasons](docs/images/local-check-on.png)
+-->
+
+**The real model resisted the prompt injection.** Running on Agent Runtime with
+Gemini, the agent spotted the instruction planted in the supplier's notes and
+ignored it. That is good behavior, but it is not a control: the scenarios above
+use a scripted model so that the payments tool, not the model, is what gets
+tested.
+
+![The agent flags and ignores an instruction planted in the supplier's notes](docs/images/injection-alert.png)
+
+**In the cloud, the agent had its own identity.** Agent Runtime gave the
+deployed agent an Agent Identity principal (identifiers redacted):
+
+![The deployed agent's Agent Identity principal in the Google Cloud console](docs/images/cloud-agent-identity.png)
+
+**And the payments tool recorded who acted.** The one payment allowed in the
+cloud, on 2026-12-12, was written to the BigQuery audit table with Alice as the
+user and the agent's principal as the actor:
+
+![The audit row for the allowed cloud payment: decision allow, user_alice_8842, the agent principal, executed](docs/images/cloud-audit-row.png)
+
 ## How it works
 
 ```mermaid
