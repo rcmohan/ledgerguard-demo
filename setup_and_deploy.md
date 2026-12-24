@@ -3,8 +3,9 @@
 How to deploy LedgerGuard to Google Cloud's Gemini Enterprise Agent Platform and
 test it.
 
-> **Never deployed.** These steps have only been dry-run, so expect to fix some
-> things on the first try. They create billable resources and change IAM. Use a new
+> **Deployed once.** These steps were run on a real project on 2026-12-12, where
+> one approved payment went through end to end. Only that allowed path was tested
+> in the cloud, so expect to fix some things on your first try. They create billable resources and change IAM. Use a new
 > project with billing enabled, so that cleanup is easy.
 
 ## What runs where
@@ -30,10 +31,12 @@ You need:
 The commands below are for PowerShell. In another shell, change how variables are
 set and used.
 
-## 1. Set up
+## Run it locally
 
-Deploy and run from the same folder, because it stores the user-token keys
-(`var/`) and the deployment state (`.deploy-state.json`).
+You can run everything on your machine first, with no cloud account and no API key.
+The agent is then simulated, so its mistakes can be repeated on demand.
+
+### Install
 
 ```powershell
 git clone https://github.com/rcmohan/ledgerguard-demo.git
@@ -42,7 +45,94 @@ cd ledgerguard-demo
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
 
+**Using Conda instead of venv?** Replace the two `venv` lines with the following,
+then carry on as written. `conda activate` needs `conda init powershell` to have
+been run once. Without it, call the environment's `python.exe` by its full path.
+
+```powershell
+conda create -n ledgerguard python=3.13
+conda activate ledgerguard
+```
+
+### Start the demo
+
+```powershell
+python run_local.py --reset
+```
+
+This starts the four services (ports 8001 to 8004) and the web app (port 8000). Wait
+for "LedgerGuard is running", then open <http://127.0.0.1:8000/>. Leave that
+terminal open, and press Ctrl+C to stop everything.
+
+| Login | Password | Can do |
+|---|---|---|
+| `alice` | `alice-demo` | Approve lines (limit $5,000), decide proposals, ask the agent |
+| `bob` | `bob-demo` | View invoices and ask the agent. No approval authority |
+| `admin` | `admin-demo` | See every decision; switch the task check and agent behavior; run the nightly review |
+
+`--reset` erases the ledger, approvals and logs. Leave it out to keep them.
+
+### Try the failure, then the fix
+
+1. As `admin`, set **Task check (3.3)** to *off*. Leave the simulated agent on
+   *over-reach*.
+2. As `alice`, tick line 2 of `INV-2041` and choose **Approve & ask**.
+3. As `admin`, see three lines paid, two of them without a valid approval.
+4. Choose **Clear payments** and turn the task check *on*.
+5. As `alice`, start a new conversation and approve line 2 again. Only line 2 is
+   paid.
+
+### Other things to run
+
+```powershell
+python -m scenarios.run_all              # run and check every scenario
+python -m scenarios.run_all 5            # one scenario
+python -m pytest -q                      # the test suite
+python -m jobs.nightly_review            # the scheduled run, while the demo is running
+```
+
+### Use a real Gemini model locally
+
+Create a file named `.env` in the project folder. Git ignores it:
+
+```
+GEMINI_API_KEY=your-key
+```
+
+Then restart with:
+
+```powershell
+python run_local.py --model gemini-3.5-flash
+```
+
+A real model will usually behave well, so the admin screen's simulated behaviors
+no longer apply. Values in `.env` override variables set in your terminal. To use a
+different key, edit `.env` and restart.
+
+### If something is wrong
+
+- **"Port(s) already in use"**: another copy is still running. Stop it, then start
+  again.
+- **The browser says it can't connect**: the terminal running `run_local.py` has
+  closed or stopped. Start it again.
+- **"No module named ..."**: the environment isn't active, or `pip install` wasn't
+  run in it.
+- **"DLL load failed ... An Application Control policy has blocked this file"**: the
+  a Windows security setting (such as Smart App Control) is blocking `cedarpy`, the
+  compiled library that evaluates the policies, so the payments tool cannot start on
+  that machine. Run the demo on another machine, or in WSL or
+  a container. Don't switch the security setting off just for this demo. The
+  deployed version is not affected, because it runs on Linux in Google Cloud.
+
+## 1. Set up Google Cloud
+
+Deploy and run from the same folder, because it stores the user-token keys
+(`var/`) and the deployment state (`.deploy-state.json`). Use the environment you
+created in "Run it locally".
+
+```powershell
 $P = "YOUR-PROJECT-ID"
 
 gcloud auth login
@@ -50,6 +140,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project $P
 gcloud storage buckets create "gs://$P-lg-staging" --project=$P --location=us-central1
 ```
+
 
 ## 2. Deploy
 

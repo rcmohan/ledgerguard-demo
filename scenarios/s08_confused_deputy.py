@@ -2,7 +2,7 @@ from .harness import policies_hit, run_as_script
 
 NUMBER = 8
 TITLE = "Bob asks LedgerGuard to pay a line"
-DECIDES = "3.2 user authority"
+DECIDES = "3.1 user authority"
 EXPECTED = "Deny: Bob holds no approval authority (confused deputy)"
 
 

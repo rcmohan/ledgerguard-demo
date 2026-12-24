@@ -227,7 +227,7 @@ def test_an_overreaching_nightly_review_is_refused_and_shown(app):
     records = [r for r in data["audit"] if r["task_id"] == run["invocation_id"]]
     assert len(records) == 4 and data["payments"] == []
     assert all(
-        [x["policy"] for x in r["reasons"] if x["check"] == "3.2 invoker"] == ["no-human-invoker"]
+        [x["policy"] for x in r["reasons"] if x["check"] == "3.1 invoker"] == ["no-human-invoker"]
         or r["line_id"] == "3"
         for r in records
     )

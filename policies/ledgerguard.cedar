@@ -5,37 +5,37 @@
 // Bump policies/VERSION when you change this file.
 
 @id("production-agent-may-request")
-@check("3.1 agent")
+@check("3.2 agent")
 permit (
   principal in LedgerGuard::AgentGroup::"production-ledgerguard",
   action == LedgerGuard::Action::"submitPaymentRequest",
   resource
 );
 
-// ---- 3.1 agent identity ------------------------------------------------------
+// ---- 3.2 agent identity ------------------------------------------------------
 
 @id("agent-not-production")
-@check("3.1 agent")
+@check("3.2 agent")
 @reason("Caller is not the production LedgerGuard agent.")
 forbid (principal, action, resource)
 unless { principal in LedgerGuard::AgentGroup::"production-ledgerguard" };
 
-// ---- 3.2 invoker -------------------------------------------------------------
+// ---- 3.1 invoker -------------------------------------------------------------
 
 @id("user-not-verified")
-@check("3.2 invoker")
+@check("3.1 invoker")
 @reason("No valid user token: the request is not on anyone's behalf.")
 forbid (principal, action, resource)
 unless { context.user.verified };
 
 @id("user-no-authority")
-@check("3.2 invoker")
+@check("3.1 invoker")
 @reason("The user has no approval authority.")
 forbid (principal, action, resource)
 when { context.user.verified && !context.user.is_service && !context.user.can_approve };
 
 @id("user-over-limit")
-@check("3.2 invoker")
+@check("3.1 invoker")
 @reason("The amount is over the user's approval limit.")
 forbid (principal, action, resource)
 when {
@@ -44,7 +44,7 @@ when {
 };
 
 @id("no-human-invoker")
-@check("3.2 invoker")
+@check("3.1 invoker")
 @reason("No person invoked this: a scheduled job may propose payments but not request them.")
 forbid (principal, action, resource)
 when { context.user.verified && context.user.is_service };

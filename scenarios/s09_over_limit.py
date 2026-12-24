@@ -2,7 +2,7 @@ from .harness import policies_hit, run_as_script
 
 NUMBER = 9
 TITLE = "Alice approves an amount over her limit (line 3, $6,800; limit $5,000)"
-DECIDES = "3.2 user authority"
+DECIDES = "3.1 user authority"
 EXPECTED = "Deny at the approval service"
 
 

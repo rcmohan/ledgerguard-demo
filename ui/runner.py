@@ -79,18 +79,21 @@ class RemoteRunner:
             )
         self.model_name = resource_name
         self._project, self._location = match.groups()
+        self._client: Any = None
         self._remote: Any = None
 
     def _agent(self) -> Any:
         if self._remote is None:
             import agentplatform
 
-            client = agentplatform.Client(
+            # Keep the client: the agent object uses its connection, which closes
+            # when the client is garbage collected ("AssertionError" on first use).
+            self._client = agentplatform.Client(
                 project=self._project,
                 location=self._location,
                 http_options={"api_version": "v1beta1"},
             )
-            self._remote = client.runtimes.get(name=self.model_name)
+            self._remote = self._client.runtimes.get(name=self.model_name)
         return self._remote
 
     async def new_session(self, user_id: str) -> str:

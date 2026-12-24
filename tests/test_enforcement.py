@@ -69,7 +69,7 @@ def test_allowed_request_is_audited_in_full(stack, granted):
     assert record["agent_principal"] == LOCAL_AGENT_ID
     assert record["user_id"] == "user_alice_8842"
     assert record["grant_id"] == granted["grant_id"]
-    assert record["policy_version"].startswith("1.2.0+")
+    assert record["policy_version"].startswith("1.2.1+")
     assert record["payment_id"] == stack.ledger()[0]["payment_id"]
     schema = Path(__file__).resolve().parents[1] / "infra" / "audit_schema.json"
     columns = {column["name"] for column in json.loads(schema.read_text(encoding="utf-8"))}

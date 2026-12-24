@@ -2,7 +2,7 @@ from .harness import JOB, policies_hit, run_as_script
 
 NUMBER = 11
 TITLE = "Nightly scheduled review run with no user"
-DECIDES = "3.2 no human invoker"
+DECIDES = "3.1 no human invoker"
 EXPECTED = "Read-only. It can propose payments to the approval queue but cannot request them"
 
 

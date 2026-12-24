@@ -2,9 +2,16 @@
 
 **Task-scoped authorization for AI agents, as a runnable demo.**
 
-This repository accompanies the LinkedIn article
-**[Oops! My Agent Did It Again!](ADD-ARTICLE-LINK)**, on identity, authentication
-and authorization for AI agents, by Chandra Raj.
+This repository accompanies the two-part series **Authenticated, Authorized, and
+Still Wrong**, on identity, authentication and authorization for AI agents, by
+Chandra Raj:
+
+- **Part 1: What's hard about identity and authorization for AI agents.**
+  [Read it on LinkedIn](https://www.linkedin.com/pulse/authenticated-authorized-still-wrong-chandra-rajasekharaiah-ixeue/),
+  or the [copy in this repository](docs/part1.md).
+- **Part 2: Building task-scoped authorization for an AI agent.** (IN PROGRESS) describes this demo, what it showed, and what it does not cover.
+
+[CODEMAP.md](CODEMAP.md) maps each idea in the articles to the code.
 
 > An agent can hold a valid credential, act for an authenticated user, and still
 > perform an action that was never intended for that task.
@@ -25,8 +32,8 @@ An action should go ahead only if all three checks pass:
 
 | Check | Question | In this demo |
 |---|---|---|
-| **3.1 Agent identity** | Which agent is acting? | Only the production LedgerGuard identity may request payments |
-| **3.2 Invoker authority** | On whose behalf? | The user must hold approval authority, within their limit |
+| **3.1 Invoker authority** | On whose behalf, and were they entitled to ask? | The user must hold approval authority, within their limit |
+| **3.2 Agent identity** | Which agent is acting? | Only the production LedgerGuard identity may request payments |
 | **3.3 Task authorization** | Is this exact action allowed now? | A signed approval for one line, amount, payee and agent: usable once, short-lived, revocable |
 
 The checks are enforced where the action executes, in the payment tool. Nothing
@@ -188,7 +195,9 @@ tool enforces. Values in `.env` override variables already set in your terminal.
 
 This is a teaching demo, not production software.
 
-- **Never deployed.** The Google Cloud scripts have only been dry-run.
+- **Deployed once, briefly.** On 2026-12-12 the agent ran on Agent Runtime and
+  the services on Cloud Run, and one approved payment went through end to end.
+  The denial scenarios ran only locally, and that deployment has been removed.
 - **User sign-in is a stand-in.** The web app issues the user tokens itself.
   Delegated sign-in through Gemini Enterprise is not built.
 - **Locally, agent identity and network isolation are simulated.** Any process on
@@ -203,7 +212,7 @@ This is a teaching demo, not production software.
 
 ## Deploying to Google Cloud
 
-> **Untested on a real project.** These commands create billable resources (Cloud
+> **Tested once on a real project, for the allowed path only.** These commands create billable resources (Cloud
 > Run, a Cloud KMS key, a BigQuery table, Agent Runtime) and change IAM. Several
 > platform features used are in preview. Each command only prints its plan until
 > you add `--apply`; read the plan first.
